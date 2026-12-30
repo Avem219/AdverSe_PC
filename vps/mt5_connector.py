@@ -24,6 +24,12 @@ class MT5Account:
             self.connected = False
             return False
         info = mt5.account_info()
+        if info is not None and info.login != self.login:
+            print(f"[{self.name}] LOGIN MISMATCH expected {self.login} got {info.login}")
+            mt5.shutdown(); self.connected=False; return False
+        if info is not None and ((self.name=="DEMO" and info.trade_mode!=0) or (self.name=="REAL" and info.trade_mode==0)):
+            print(f"[{self.name}] ACCOUNT TYPE MISMATCH trade_mode={info.trade_mode}")
+            mt5.shutdown(); self.connected=False; return False
         if info is None:
             print(f"[{self.name}] connected but no account info")
             self.connected = False
@@ -39,6 +45,12 @@ class MT5Account:
 
     def account(self):
         info = mt5.account_info()
+        if info is not None and info.login != self.login:
+            print(f"[{self.name}] LOGIN MISMATCH expected {self.login} got {info.login}")
+            mt5.shutdown(); self.connected=False; return False
+        if info is not None and ((self.name=="DEMO" and info.trade_mode!=0) or (self.name=="REAL" and info.trade_mode==0)):
+            print(f"[{self.name}] ACCOUNT TYPE MISMATCH trade_mode={info.trade_mode}")
+            mt5.shutdown(); self.connected=False; return False
         if info is None:
             return None
         return {
@@ -105,9 +117,8 @@ class MT5Account:
 
     def has_position(self, symbol, direction, magic):
         # direction 1 = buy (type 0), -1 = sell (type 1)
-        wanted_type = 0 if direction == 1 else 1
         for position in self.open_positions(magic):
-            if position["symbol"] == symbol and position["type"] == wanted_type:
+            if position["symbol"] == symbol:
                 return True
         return False
 
@@ -116,14 +127,19 @@ class MT5Account:
         if specs is None or lot <= 0:
             return False, "bad specs or lot"
         digits = specs["digits"]
+        tick = self.tick(signal.symbol)
+        if tick is None:
+            return False, "no fresh tick"
+        fresh = tick["ask"] if signal.direction == 1 else tick["bid"]
+        shift = fresh - signal.entry
         request = {
             "action": mt5.TRADE_ACTION_DEAL,
             "symbol": signal.symbol,
             "volume": lot,
             "type": mt5.ORDER_TYPE_BUY if signal.direction == 1 else mt5.ORDER_TYPE_SELL,
-            "price": round(signal.entry, digits),
-            "sl": round(signal.stop_loss, digits),
-            "tp": round(signal.take_profit, digits),
+            "price": round(fresh, digits),
+            "sl": round(signal.stop_loss + shift, digits),
+            "tp": round(signal.take_profit + shift, digits),
             "deviation": 30,
             "magic": magic,
             "comment": f"AdverSe|{signal.strategy}|{signal.score:.0f}",
@@ -133,7 +149,7 @@ class MT5Account:
         result = mt5.order_send(request)
         if result is None:
             return False, f"order_send None: {mt5.last_error()}"
-        if result.retcode != mt5.TRADE_RETCODE_DONE:
+        if result.retcode == 10030:
             # IOC rejected by some symbols, retry with FOK then RETURN
             for filling in (mt5.ORDER_FILLING_FOK, mt5.ORDER_FILLING_RETURN):
                 request["type_filling"] = filling

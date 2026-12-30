@@ -58,6 +58,8 @@ class AdverSeEngine:
             return
         try:
             account_info = self.demo.account()
+            if account_info is None:
+                return
             open_trades = self.demo.open_positions(config.MAGIC_NUMBER)
             self.demo.move_sl_to_breakeven(config.MAGIC_NUMBER)
             for signal in signals:
@@ -68,6 +70,8 @@ class AdverSeEngine:
                 if self.demo.has_position(signal.symbol, signal.direction, config.MAGIC_NUMBER):
                     continue
                 specs = self.demo.symbol_specs(signal.symbol)
+                if specs is None:
+                    continue
                 stop_distance = abs(signal.entry - signal.stop_loss)
                 lot = calculate_lot(account_info["balance"], config.LAB_RISK_PER_TRADE_PCT,
                                     stop_distance, specs["tick_value"], specs["tick_size"],
@@ -85,6 +89,8 @@ class AdverSeEngine:
             return
         try:
             account_info = self.real.account()
+            if account_info is None:
+                return
             if self.risk is None:
                 self.risk = RiskEngine(config, account_info["balance"])
             self.roll_day_week(account_info["balance"])
@@ -110,6 +116,8 @@ class AdverSeEngine:
                 log.info("LIVE already in %s, skipping", best.symbol)
                 return
             specs = self.real.symbol_specs(best.symbol)
+            if specs is None:
+                return
             stop_distance = abs(best.entry - best.stop_loss)
             lot = calculate_lot(account_info["balance"], config.RISK_PER_TRADE_PCT,
                                 stop_distance, specs["tick_value"], specs["tick_size"],

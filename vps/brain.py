@@ -93,9 +93,9 @@ def score_market(symbol, candles, spread_price, bid, ask, config):
     if downtrend and closes[-1] < lows[-2]:
         score += 10; direction = -1; strategy = "Breakout"
 
-    if direction == 0 and rsi_value < 28:
+    if direction == 0 and uptrend and rsi_value < 28:
         score += 5; direction = 1; strategy = "RSIReversal"
-    if direction == 0 and rsi_value > 72:
+    if direction == 0 and downtrend and rsi_value > 72:
         score += 5; direction = -1; strategy = "RSIReversal"
 
     score = min(score, 100.0)
